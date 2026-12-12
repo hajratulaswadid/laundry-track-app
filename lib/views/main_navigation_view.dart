@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
 import 'home_view.dart';
-import 'service_catalog_view.dart';
 import 'order_list_view.dart';
-import 'info_view.dart';
-import 'form_order_view.dart';
+import 'notification_view.dart';
+import 'profile_view.dart';
 
 class MainNavigationController extends GetxController {
   final RxInt currentIndex = 0.obs;
@@ -18,119 +18,100 @@ class MainNavigationController extends GetxController {
 class MainNavigationView extends StatelessWidget {
   MainNavigationView({super.key});
 
-  final MainNavigationController navController = Get.put(MainNavigationController());
+  final MainNavigationController navController = Get.isRegistered<MainNavigationController>()
+      ? Get.find<MainNavigationController>()
+      : Get.put(MainNavigationController());
 
   final List<Widget> pages = [
     HomeView(),
-    const ServiceCatalogView(),
     OrderListView(),
-    const InfoView(),
+    NotificationView(),
+    ProfileView(),
   ];
 
   @override
   Widget build(BuildContext context) {
     return ResponsiveMobileFrame(
       child: Scaffold(
-        backgroundColor: AppTheme.bgLight,
+        backgroundColor: AppTheme.surfaceLight,
         body: Obx(() => IndexedStack(
-          index: navController.currentIndex.value,
-          children: pages,
-        )),
-        bottomNavigationBar: _buildFloatingNavBar(),
-        floatingActionButton: _buildFab(),
-        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+              index: navController.currentIndex.value,
+              children: pages,
+            )),
+        bottomNavigationBar: _buildBottomNavBar(),
       ),
     );
   }
 
-  // WIDGET: FLOATING NAV BAR (LIGHT MODE)
-  Widget _buildFloatingNavBar() {
+  Widget _buildBottomNavBar() {
     return Container(
-      margin: const EdgeInsets.only(left: 18, right: 18, bottom: 18),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
         color: AppTheme.surfaceLight,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: AppTheme.borderLight),
+        border: const Border(top: BorderSide(color: AppTheme.borderLight)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 4),
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, -2),
           ),
         ],
       ),
-      child: Obx(() {
-        final current = navController.currentIndex.value;
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _buildNavItem(0, Icons.home_rounded, 'Beranda', current == 0),
-            _buildNavItem(1, Icons.local_offer_rounded, 'Layanan', current == 1),
-            _buildNavItem(2, Icons.receipt_long_rounded, 'Pesanan', current == 2),
-            _buildNavItem(3, Icons.store_rounded, 'Outlet', current == 3),
-          ],
-        );
-      }),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          child: Obx(() {
+            final current = navController.currentIndex.value;
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _buildNavItem(0, Icons.home_rounded, Icons.home_outlined, 'Beranda', current == 0),
+                _buildNavItem(
+                    1, Icons.receipt_long_rounded, Icons.receipt_long_outlined, 'Pesanan', current == 1),
+                _buildNavItem(2, Icons.notifications_rounded, Icons.notifications_none_rounded,
+                    'Notifikasi', current == 2),
+                _buildNavItem(3, Icons.person_rounded, Icons.person_outline_rounded, 'Profil', current == 3),
+              ],
+            );
+          }),
+        ),
+      ),
     );
   }
 
-  Widget _buildNavItem(int index, IconData icon, String label, bool isSelected) {
-    return InkWell(
-      onTap: () => navController.changeTab(index),
-      borderRadius: BorderRadius.circular(20),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? AppTheme.primarySoft : Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 20,
-              color: isSelected ? AppTheme.primary : AppTheme.textMuted,
-            ),
-            if (isSelected) ...[
-              const SizedBox(width: 6),
+  Widget _buildNavItem(
+    int index,
+    IconData activeIcon,
+    IconData inactiveIcon,
+    String label,
+    bool isSelected,
+  ) {
+    return Expanded(
+      child: InkWell(
+        onTap: () => navController.changeTab(index),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isSelected ? activeIcon : inactiveIcon,
+                size: 24,
+                color: isSelected ? AppTheme.primary : AppTheme.textSub,
+              ),
+              const SizedBox(height: 3),
               Text(
                 label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.primary,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected ? AppTheme.primary : AppTheme.textSub,
                 ),
               ),
             ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  // WIDGET: FAB
-  Widget _buildFab() {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 72),
-      decoration: BoxDecoration(
-        gradient: AppTheme.primaryGradient,
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.primary.withValues(alpha: 0.35),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
           ),
-        ],
-      ),
-      child: FloatingActionButton(
-        onPressed: () => Get.to(() => FormOrderView()),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        shape: const CircleBorder(),
-        child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
+        ),
       ),
     );
   }

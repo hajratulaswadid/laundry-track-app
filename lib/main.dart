@@ -1,26 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'controllers/auth_controller.dart';
 import 'theme/app_theme.dart';
-import 'views/main_navigation_view.dart';
 import 'routes/app_routes.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const LaundryTrackApp());
+  final authController = Get.put(AuthController(), permanent: true);
+  await authController.initSession();
+  runApp(const LaundryTrackApp(initialRoute: AppRoutes.splash));
 }
 
 class LaundryTrackApp extends StatelessWidget {
-  const LaundryTrackApp({super.key});
+  final String initialRoute;
+
+  const LaundryTrackApp({super.key, this.initialRoute = AppRoutes.login});
 
   @override
   Widget build(BuildContext context) {
     return GetMaterialApp(
-      title: 'LaundryTrack',
+      title: 'Laundry Track',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      initialRoute: AppRoutes.home,
+      initialRoute: initialRoute,
       getPages: AppRoutes.routes,
-      home: MainNavigationView(),
     );
   }
 }

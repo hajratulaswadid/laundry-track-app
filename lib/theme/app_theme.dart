@@ -2,54 +2,56 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
-  // Mode Light Minimalist & Modern (Clean White & Slate)
-  static const Color bgLight = Color(0xFFF8FAFC); // Slate-50 crisp background
-  static const Color surfaceLight = Color(0xFFFFFFFF); // Pure White cards
+  // Clean Modern Laundry Track Palette (Blue + Crisp White + Emerald)
+  static const Color bgLight = Color(0xFFF6F9FE);
+  static const Color surfaceLight = Color(0xFFFFFFFF);
   static const Color cardLight = Color(0xFFFFFFFF);
-  static const Color cardHighlight = Color(0xFFF1F5F9); // Slate-100 subtle container
-  static const Color borderLight = Color(0xFFE2E8F0); // Slate-200 border
+  static const Color cardHighlight = Color(0xFFF1F5FB);
+  static const Color borderLight = Color(0xFFE6EDF6);
 
-  // Backward compatibility alias so all views render cleanly in Light Mode
+  // Backward compatibility aliases
   static const Color bgDark = bgLight;
   static const Color surfaceDark = surfaceLight;
   static const Color cardDark = cardLight;
   static const Color borderDark = borderLight;
 
-  // Primary Brand Colors (Vibrant Royal Indigo / Sapphire)
-  static const Color primary = Color(0xFF2563EB); // Vibrant Blue
-  static const Color primaryLight = Color(0xFF3B82F6);
-  static const Color primarySoft = Color(0xFFEFF6FF); // Soft Blue-50
+  // Primary Brand Colors (Laundry Track Clean Blue)
+  static const Color primary = Color(0xFF2575E6);
+  static const Color primaryLight = Color(0xFF3B8DF2);
+  static const Color primarySoft = Color(0xFFEAF3FF);
 
   // Semantic Accent Colors
-  static const Color cyanAccent = Color(0xFF0284C7); // Sky Blue
-  static const Color cyanSoft = Color(0xFFF0F9FF);
-  static const Color mintAccent = Color(0xFF059669); // Emerald Green
-  static const Color mintSoft = Color(0xFFECFDF5);
-  static const Color amberAccent = Color(0xFFD97706); // Warm Amber
-  static const Color amberSoft = Color(0xFFFFFBEB);
-  static const Color roseAccent = Color(0xFFDC2626); // Crimson Red
-  static const Color roseSoft = Color(0xFFFEF2F2);
+  static const Color cyanAccent = Color(0xFF2575E6);
+  static const Color cyanSoft = Color(0xFFEAF3FF);
+  static const Color mintAccent = Color(0xFF16A37A); // Emerald Green (Selesai)
+  static const Color mintSoft = Color(0xFFE6F8F2);
+  static const Color amberAccent = Color(0xFFF59E0B);
+  static const Color amberSoft = Color(0xFFFFF7E6);
+  static const Color purpleAccent = Color(0xFF7C3AED);
+  static const Color purpleSoft = Color(0xFFF3EEFF);
+  static const Color roseAccent = Color(0xFFE5484D);
+  static const Color roseSoft = Color(0xFFFFF0F0);
 
   // Typography Colors
-  static const Color textMain = Color(0xFF0F172A); // Slate-900 (High contrast)
-  static const Color textMuted = Color(0xFF64748B); // Slate-500
-  static const Color textSub = Color(0xFF94A3B8); // Slate-400
+  static const Color textMain = Color(0xFF111827);
+  static const Color textMuted = Color(0xFF6B7280);
+  static const Color textSub = Color(0xFF9CA3AF);
 
-  // Gradients for Light Mode
+  // Gradients
   static const LinearGradient primaryGradient = LinearGradient(
-    colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
+    colors: [Color(0xFF3483F5), Color(0xFF1E6AD9)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient expressGradient = LinearGradient(
-    colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
+    colors: [Color(0xFF3B8DF2), Color(0xFF2575E6)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient mintGradient = LinearGradient(
-    colors: [Color(0xFF059669), Color(0xFF047857)],
+    colors: [Color(0xFF22B88A), Color(0xFF16A37A)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -63,7 +65,7 @@ class AppTheme {
       fontFamily: GoogleFonts.plusJakartaSans().fontFamily,
       colorScheme: const ColorScheme.light(
         primary: primary,
-        secondary: cyanAccent,
+        secondary: mintAccent,
         surface: surfaceLight,
         error: roseAccent,
       ),
@@ -71,13 +73,14 @@ class AppTheme {
         backgroundColor: surfaceLight,
         foregroundColor: textMain,
         elevation: 0,
-        centerTitle: false,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
         titleTextStyle: GoogleFonts.plusJakartaSans(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
           color: textMain,
         ),
-        iconTheme: const IconThemeData(color: textMain),
+        iconTheme: const IconThemeData(color: textMain, size: 22),
       ),
       cardTheme: CardThemeData(
         color: surfaceLight,
@@ -94,12 +97,9 @@ class AppTheme {
     );
   }
 
-  // Alias lightTheme for darkTheme call in main.dart
   static ThemeData get darkTheme => lightTheme;
 }
 
-// Widget Penjaga Layar Mobile (Responsive Wrapper)
-// Mencegah tampilan melebar di layar monitor/laptop (seperti pada screenshot browser)
 class ResponsiveMobileFrame extends StatelessWidget {
   final Widget child;
 
@@ -109,7 +109,7 @@ class ResponsiveMobileFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 480),
+        constraints: const BoxConstraints(maxWidth: 460),
         decoration: BoxDecoration(
           color: AppTheme.bgLight,
           boxShadow: [

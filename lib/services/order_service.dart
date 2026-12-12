@@ -1,216 +1,232 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import '../models/laundry_service_model.dart';
 import '../models/order_model.dart';
 
 class OrderService {
   static const String baseUrl = 'https://674092b3d0b592a8b3706461.mockapi.io/api/v1/orders';
-  
-  static final List<OrderModel> _fallbackOrders = [
+  static const String _ordersStorageKey = 'laundry_track_orders_v1';
+  static const String _servicesStorageKey = 'laundry_track_services_v1';
+
+  static final List<OrderModel> _defaultOrders = [
     OrderModel(
-      id: '1',
-      customerName: 'Ahmad Fauzi',
+      id: '0423',
+      customerName: 'Andi Pratama',
       phone: '081234567890',
       service: 'Kiloan Express',
-      weight: 3.0,
+      weight: 2.0,
       pricePerUnit: 7000,
-      totalPrice: 21000,
+      totalPrice: 14000,
       status: 'Dicuci',
-      createdAt: '2026-11-22',
-      notes: 'Selesai 6 jam, diantar ke rumah',
+      createdAt: '2026-12-12',
+      notes: 'Selesai 6 jam, pisahkan pakaian putih',
+      paymentMethod: 'Transfer Bank',
+      estimatedTime: '12:30',
+      ownerId: 'usr_customer',
     ),
     OrderModel(
-      id: '2',
+      id: '0419',
       customerName: 'Siti Rahmawati',
       phone: '085712349988',
       service: 'Kiloan Reguler',
-      weight: 4.5,
+      weight: 3.0,
       pricePerUnit: 4000,
-      totalPrice: 18000,
-      status: 'Diterima',
-      createdAt: '2026-11-22',
-      notes: 'Deterjen ramah kulit, pewangi lavender',
-    ),
-    OrderModel(
-      id: '3',
-      customerName: 'Budi Santoso',
-      phone: '082198765432',
-      service: 'Cuci Sepatu',
-      weight: 1.0,
-      pricePerUnit: 25000,
-      totalPrice: 25000,
+      totalPrice: 12000,
       status: 'Selesai',
-      createdAt: '2026-11-21',
-      notes: 'Sneakers putih Adidas, deep clean',
+      createdAt: '2026-12-11',
+      notes: 'Deterjen ramah kulit, pewangi lavender',
+      paymentMethod: 'E-Wallet',
+      estimatedTime: '15:00',
+      ownerId: 'usr_siti',
     ),
     OrderModel(
-      id: '4',
+      id: '0415',
+      customerName: 'Andi Pratama',
+      phone: '081234567890',
+      service: 'Setrika Saja',
+      weight: 2.0,
+      pricePerUnit: 3000,
+      totalPrice: 6000,
+      status: 'Selesai',
+      createdAt: '2026-12-10',
+      notes: 'Setrika uap rapi',
+      paymentMethod: 'Bayar di Tempat (COD)',
+      estimatedTime: '17:00',
+      ownerId: 'usr_customer',
+    ),
+    OrderModel(
+      id: '0408',
       customerName: 'Dewi Lestari',
       phone: '081344556677',
       service: 'Dry Clean Jas',
       weight: 1.0,
       pricePerUnit: 35000,
       totalPrice: 35000,
-      status: 'Diambil',
-      createdAt: '2026-11-20',
+      status: 'Disetrika',
+      createdAt: '2026-12-09',
       notes: 'Jas hitam formal + hanger',
-    ),
-    OrderModel(
-      id: '5',
-      customerName: 'Rian Pratama',
-      phone: '089677889900',
-      service: 'Cuci Selimut / Bed Cover',
-      weight: 2.0,
-      pricePerUnit: 20000,
-      totalPrice: 40000,
-      status: 'Diterima',
-      createdAt: '2026-11-22',
-      notes: 'Bedcover king size floral dicuci terpisah',
+      paymentMethod: 'Kartu Debit/Kredit',
+      estimatedTime: '16:00',
+      ownerId: 'usr_dewi',
     ),
   ];
 
-  static bool _useMockFallback = false;
+  // --- Local Storage Helpers (SharedPreferences) ---
+
+  Future<List<OrderModel>?> _readOrdersFromPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_ordersStorageKey);
+    if (raw == null) return null;
+    try {
+      final List<dynamic> decoded = json.decode(raw);
+      return decoded
+          .map((item) => OrderModel.fromJson(Map<String, dynamic>.from(item as Map)))
+          .toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _saveOrdersToPrefs(List<OrderModel> orders) async {
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = json.encode(orders.map((o) => o.toJson()).toList());
+    await prefs.setString(_ordersStorageKey, encoded);
+  }
+
+  // --- Services Catalog Persistence ---
+
+  Future<List<LaundryService>> getServices() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_servicesStorageKey);
+    if (raw != null) {
+      try {
+        final List<dynamic> decoded = json.decode(raw);
+        final list = decoded
+            .map((item) => LaundryService.fromJson(Map<String, dynamic>.from(item as Map)))
+            .toList();
+        if (list.isNotEmpty) return list;
+      } catch (_) {}
+    }
+    final defaults = LaundryService.defaultServices.toList();
+    await saveServices(defaults);
+    return defaults;
+  }
+
+  Future<void> saveServices(List<LaundryService> services) async {
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = json.encode(services.map((s) => s.toJson()).toList());
+    await prefs.setString(_servicesStorageKey, encoded);
+  }
+
+  // --- Orders CRUD (Persistent in SharedPreferences + Best-Effort API Sync) ---
 
   Future<List<OrderModel>> getOrders() async {
-    if (_useMockFallback) {
-      await Future.delayed(const Duration(milliseconds: 300));
-      return List<OrderModel>.from(_fallbackOrders);
+    final localOrders = await _readOrdersFromPrefs();
+    if (localOrders != null) {
+      return localOrders;
     }
 
     try {
       final response = await http.get(
         Uri.parse(baseUrl),
         headers: {'Content-Type': 'application/json'},
-      ).timeout(const Duration(seconds: 7));
+      ).timeout(const Duration(seconds: 5));
 
       if (response.statusCode == 200) {
         final List<dynamic> decoded = json.decode(response.body);
         final list = decoded.map((item) => OrderModel.fromJson(item)).toList();
-        if (list.isEmpty) {
-          return List<OrderModel>.from(_fallbackOrders);
+        if (list.isNotEmpty) {
+          await _saveOrdersToPrefs(list);
+          return list;
         }
-        return list;
-      } else {
-        _useMockFallback = true;
-        return List<OrderModel>.from(_fallbackOrders);
       }
-    } catch (e) {
-      _useMockFallback = true;
-      return List<OrderModel>.from(_fallbackOrders);
-    }
+    } catch (_) {}
+
+    final seeded = List<OrderModel>.from(_defaultOrders);
+    await _saveOrdersToPrefs(seeded);
+    return seeded;
   }
 
   Future<OrderModel> getOrderById(String id) async {
-    if (_useMockFallback) {
-      await Future.delayed(const Duration(milliseconds: 250));
-      return _fallbackOrders.firstWhere(
-        (o) => o.id == id,
-        orElse: () => throw Exception('Order tidak ditemukan'),
-      );
-    }
-
-    try {
-      final response = await http.get(
-        Uri.parse('$baseUrl/$id'),
-        headers: {'Content-Type': 'application/json'},
-      ).timeout(const Duration(seconds: 7));
-
-      if (response.statusCode == 200) {
-        return OrderModel.fromJson(json.decode(response.body));
-      } else {
-        throw Exception('Gagal memuat detail order');
-      }
-    } catch (e) {
-      return _fallbackOrders.firstWhere(
-        (o) => o.id == id,
-        orElse: () => throw Exception('Order tidak ditemukan: $e'),
-      );
-    }
+    final orders = await getOrders();
+    return orders.firstWhere(
+      (o) => o.id == id,
+      orElse: () => throw Exception('Order tidak ditemukan'),
+    );
   }
 
   Future<OrderModel> createOrder(OrderModel order) async {
-    if (_useMockFallback) {
-      await Future.delayed(const Duration(milliseconds: 300));
-      final newId = (DateTime.now().millisecondsSinceEpoch % 10000).toString();
-      final created = order.copyWith(id: newId);
-      _fallbackOrders.insert(0, created);
-      return created;
-    }
+    final orders = await getOrders();
+    OrderModel created;
 
     try {
       final response = await http.post(
         Uri.parse(baseUrl),
         headers: {'Content-Type': 'application/json'},
         body: json.encode(order.toJson()),
-      ).timeout(const Duration(seconds: 7));
+      ).timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 201 || response.statusCode == 200) {
-        return OrderModel.fromJson(json.decode(response.body));
+        created = OrderModel.fromJson(json.decode(response.body));
       } else {
-        throw Exception('Gagal membuat order');
+        created = order.copyWith(id: _generateLocalId(orders));
       }
-    } catch (e) {
-      final newId = (DateTime.now().millisecondsSinceEpoch % 10000).toString();
-      final created = order.copyWith(id: newId);
-      _fallbackOrders.insert(0, created);
-      return created;
+    } catch (_) {
+      created = order.copyWith(id: _generateLocalId(orders));
     }
+
+    orders.insert(0, created);
+    await _saveOrdersToPrefs(orders);
+    return created;
   }
 
   Future<OrderModel> updateOrder(String id, OrderModel order) async {
-    if (_useMockFallback) {
-      await Future.delayed(const Duration(milliseconds: 300));
-      final index = _fallbackOrders.indexWhere((o) => o.id == id);
-      if (index != -1) {
-        _fallbackOrders[index] = order.copyWith(id: id);
-        return _fallbackOrders[index];
-      }
-      throw Exception('Order tidak ditemukan');
-    }
+    final orders = await getOrders();
+    OrderModel updated = order.copyWith(id: id);
 
     try {
       final response = await http.put(
         Uri.parse('$baseUrl/$id'),
         headers: {'Content-Type': 'application/json'},
-        body: json.encode(order.toJson()),
-      ).timeout(const Duration(seconds: 7));
+        body: json.encode(updated.toJson()),
+      ).timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 200) {
-        return OrderModel.fromJson(json.decode(response.body));
-      } else {
-        throw Exception('Gagal memperbarui order');
+        updated = OrderModel.fromJson(json.decode(response.body));
       }
-    } catch (e) {
-      final index = _fallbackOrders.indexWhere((o) => o.id == id);
-      if (index != -1) {
-        _fallbackOrders[index] = order.copyWith(id: id);
-        return _fallbackOrders[index];
-      }
-      throw Exception('Gagal update: $e');
+    } catch (_) {}
+
+    final index = orders.indexWhere((o) => o.id == id);
+    if (index != -1) {
+      orders[index] = updated;
+    } else {
+      orders.insert(0, updated);
     }
+    await _saveOrdersToPrefs(orders);
+    return updated;
   }
 
   Future<bool> deleteOrder(String id) async {
-    if (_useMockFallback) {
-      await Future.delayed(const Duration(milliseconds: 300));
-      _fallbackOrders.removeWhere((o) => o.id == id);
-      return true;
-    }
+    final orders = await getOrders();
 
     try {
-      final response = await http.delete(
+      await http.delete(
         Uri.parse('$baseUrl/$id'),
         headers: {'Content-Type': 'application/json'},
-      ).timeout(const Duration(seconds: 7));
+      ).timeout(const Duration(seconds: 4));
+    } catch (_) {}
 
-      if (response.statusCode == 200 || response.statusCode == 204) {
-        _fallbackOrders.removeWhere((o) => o.id == id);
-        return true;
-      } else {
-        throw Exception('Gagal menghapus order');
-      }
-    } catch (e) {
-      _fallbackOrders.removeWhere((o) => o.id == id);
-      return true;
-    }
+    orders.removeWhere((o) => o.id == id);
+    await _saveOrdersToPrefs(orders);
+    return true;
+  }
+
+  String _generateLocalId(List<OrderModel> existing) {
+    final numericIds = existing
+        .map((o) => int.tryParse((o.id ?? '').replaceAll(RegExp(r'[^0-9]'), '')) ?? 0)
+        .toList();
+    final maxId = numericIds.isEmpty ? 423 : numericIds.reduce((a, b) => a > b ? a : b);
+    return (maxId + 1).toString().padLeft(4, '0');
   }
 }
